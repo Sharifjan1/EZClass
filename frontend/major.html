@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Major · EzClass</title>
+<meta name="description" content="Pick your major and see every class it requires, with this term's sections.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/base.css">
+<script type="module" src="js/pages/major.js"></script>
+<script type="module" src="js/track.js"></script>
+</head>
+<body data-page="major">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header id="site-header"></header>
+
+  <main id="main" class="page">
+    <div class="workspace">
+      <div class="workspace-main">
+        <div class="page-head">
+          <div>
+            <h1 id="major-title">My Major</h1>
+            <p id="major-sub">Every class your major requires, with this term's sections under each one.</p>
+          </div>
+          <button type="button" class="btn" id="change-major" hidden>Change major</button>
+        </div>
+        <div id="major-notice"></div>
+        <div id="major-root"></div>
+      </div>
+      <aside class="dock" id="dock"></aside>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+</body>
+</html>

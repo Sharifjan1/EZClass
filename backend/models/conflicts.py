@@ -2,9 +2,13 @@
 Conflict-detection logic: given two sections, do they overlap in a way
 that means a student can't take both?
 
-Two sections conflict if:
-  1. They share at least one day in common, AND
-  2. Their time ranges overlap.
+A section can meet more than once (lecture + lab, or a timed part and an
+online part). Two sections conflict if some timed meeting of one and some
+timed meeting of the other:
+  1. share at least one day, AND
+  2. have time ranges that overlap (back to back is fine).
+Online meetings have no time, so they never conflict, and meetings of the
+same section never conflict with each other.
 
 Day patterns in the data look like 'MW', 'TTh', 'MWF', 'TR'. We break
 each pattern into individual day letters/tokens so 'TTh' and 'TR' (both
@@ -19,6 +23,8 @@ DAY_TOKENS = {
     "W": "Wed", "Wed": "Wed",
     "Th": "Thu", "R": "Thu", "Thu": "Thu",
     "F": "Fri", "Fri": "Fri",
+    "Sa": "Sat", "Sat": "Sat",
+    "Su": "Sun", "Sun": "Sun",
 }
 
 
@@ -33,9 +39,9 @@ def parse_days(day_string):
     """
     days = set()
     i = 0
-    s = day_string.strip()
+    s = (day_string or "").strip()
     while i < len(s):
-        # try two-character tokens first (Th, Tu, Mo, We, Fr) before
+        # try two-character tokens first (Th, Tu, Sa, Su) before
         # falling back to a single character
         two = s[i:i + 2]
         if two in DAY_TOKENS:
@@ -58,32 +64,36 @@ def time_to_minutes(t):
     return h * 60 + m
 
 
-def times_overlap(start1, end1, start2, end2):
-    s1, e1 = time_to_minutes(start1), time_to_minutes(end1)
-    s2, e2 = time_to_minutes(start2), time_to_minutes(end2)
-    # standard interval overlap check: NOT (one ends before the other starts)
-    return s1 < e2 and s2 < e1
+def timed_meetings(section):
+    """
+    The meetings with a day and a time, as (days set, start_min, end_min).
+    Uses section["meetings"] (dicts with day_code, start_min, end_min,
+    is_online) when present, otherwise the older one-meeting columns
+    days / start_time / end_time.
+    """
+    meetings = section.get("meetings") if hasattr(section, "get") else None
+    if meetings is None:
+        if not (section["days"] and section["start_time"] and section["end_time"]):
+            return []
+        return [(parse_days(section["days"]), time_to_minutes(section["start_time"]),
+                 time_to_minutes(section["end_time"]))]
+    return [(parse_days(m["day_code"]), m["start_min"], m["end_min"]) for m in meetings
+            if not m["is_online"] and m["day_code"] and m["start_min"] is not None and m["end_min"] is not None]
 
 
 def sections_conflict(section_a, section_b):
     """
-    section_a, section_b: dict-like with 'days', 'start_time', 'end_time'
-    keys (works directly with sqlite3.Row or a plain dict).
-    Returns True if the two sections cannot both be taken.
+    section_a, section_b: dicts with 'section_id' and either 'meetings' or
+    the older 'days', 'start_time', 'end_time' keys (a sqlite3.Row works for
+    the older shape). Returns True if the two sections cannot both be taken.
     """
     if section_a["section_id"] == section_b["section_id"]:
         return False
-
-    days_a = parse_days(section_a["days"])
-    days_b = parse_days(section_b["days"])
-    shared_days = days_a & days_b
-    if not shared_days:
-        return False
-
-    return times_overlap(
-        section_a["start_time"], section_a["end_time"],
-        section_b["start_time"], section_b["end_time"],
-    )
+    for days_a, start_a, end_a in timed_meetings(section_a):
+        for days_b, start_b, end_b in timed_meetings(section_b):
+            if days_a & days_b and start_a < end_b and start_b < end_a:
+                return True
+    return False
 
 
 def find_conflicts(sections):
